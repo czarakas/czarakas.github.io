@@ -1,0 +1,217 @@
+"""[Claude-generated]
+Rebuild the publication list in publications.html from a BibTeX file.
+
+Usage (from the top of the repo):
+
+    python3 scripts/build_pubs.py
+    python3 scripts/build_pubs.py path/to/publications.bib path/to/publications.html
+
+With no arguments it reads context/publications.bib (not tracked in git) and
+updates publications.html. Only the part of the page between the
+<!-- PUBLICATIONS:START --> and <!-- PUBLICATIONS:END --> markers is replaced;
+everything else on the page is left alone. Needs only Python 3, no packages.
+
+Which section an entry goes in comes from its `keywords` field (same as the CV):
+    peer       -> Peer-reviewed articles
+    submitted  -> Submitted
+    other      -> Other writing
+    inprep     -> left off the website
+Add `allauthors` to keywords to always list every author.
+
+Each entry is written as:
+    Authors (Year). <b>Title</b>. <i>Journal</i>. doi.org/... link
+
+Author lists follow the CV rules in context/publications-style.tex:
+  - more than 10 authors: the first 6, then "[and N others]", or
+    "[and N others including Zarakas, C. M.]" if Zarakas isn't among the first 6
+  - an author list ending in "and others" adds `usera` hidden authors
+  - `author+an = {1=cofirst; 2=cofirst}` adds an asterisk
+Entries are sorted by `presort` (if set), then newest `date` first.
+Entries with `pubstate` (e.g. "In revision") show that instead of a journal,
+and their DOI is labelled "Preprint:".
+"""
+import html
+import pathlib
+import re
+import sys
+
+REPO = pathlib.Path(__file__).resolve().parent.parent
+DEFAULT_BIB = REPO / "context" / "publications.bib"
+DEFAULT_PAGE = REPO / "publications.html"
+
+SECTIONS = [
+    ("peer", "Peer-reviewed articles"),
+    ("submitted", "Submitted"),
+    ("other", "Other writing"),
+]
+
+ME = "Zarakas"                  # family name used to spot me in author lists
+MEFULL = "Zarakas, C.\u00a0M."  # how I'm named in "[and N others including ...]"
+MAX_AUTHORS = 10                # author lists longer than this are shortened...
+SHOW_AUTHORS = 6                # ...to this many names
+
+START = "      <!-- PUBLICATIONS:START"
+END = "      <!-- PUBLICATIONS:END -->"
+
+
+# ---- reading the .bib file -------------------------------------------------
+
+def strip_comments(text):
+    """Remove % comments (but not escaped \\%)."""
+    return "\n".join(re.sub(r"(?<!\\)%.*$", "", line) for line in text.splitlines())
+
+
+def read_braced(text, start):
+    """Given the index just after an opening {, return (contents, index after the matching })."""
+    depth, i = 1, start
+    while depth:
+        depth += (text[i] == "{") - (text[i] == "}")
+        i += 1
+    return text[start:i - 1], i
+
+
+def parse_bib(text):
+    """Return a list of entries, each a dict of lower-case field name -> raw value."""
+    entries = []
+    for m in re.finditer(r"@(\w+)\{([^,]+),", text):
+        body, _ = read_braced(text, m.end())
+        fields = {"_type": m.group(1).lower(), "_key": m.group(2)}
+        pos = 0
+        while True:
+            fm = re.compile(r"\s*([\w+]+)\s*=\s*\{").match(body, pos)
+            if not fm:
+                break
+            value, pos = read_braced(body, fm.end())
+            fields[fm.group(1).lower()] = value.strip()
+            comma = re.compile(r"\s*,").match(body, pos)
+            if comma:
+                pos = comma.end()
+        entries.append(fields)
+    return entries
+
+
+def keywords(e):
+    return [k.strip() for k in e.get("keywords", "").split(",")]
+
+
+# ---- LaTeX -> HTML ---------------------------------------------------------
+
+def tex(s):
+    """Convert the bits of LaTeX used in the .bib to HTML."""
+    # \x00 / \x01 stand in for < and > so html.escape leaves our tags alone
+    s = re.sub(r"\\href\{([^}]*)\}\{([^}]*)\}",
+               lambda m: f'\x00a href="{m.group(1)}"\x01{m.group(2)}\x00/a\x01', s)
+    s = s.replace("$_2$", "\x00sub\x012\x00/sub\x01")  # CO$_2$ -> CO<sub>2</sub>
+    s = s.replace("--", "\u2013").replace("~", "\u00a0")
+    s = s.replace("{", "").replace("}", "")
+    return html.escape(s, quote=False).replace("\x00", "<").replace("\x01", ">")
+
+
+# ---- formatting one entry --------------------------------------------------
+
+def initials(given):
+    """'Claire M.' -> 'C. M.';  'Jean-Paul' -> 'J.-P.'"""
+    out = []
+    for part in re.split(r"[\s~]+", given.strip()):
+        if part:
+            out.append("-".join(p[0] + "." for p in part.split("-") if p))
+    return "\u00a0".join(out)
+
+
+def format_authors(e):
+    raw = [a.strip() for a in re.split(r"\s+and\s+", e["author"])]
+    has_others = raw[-1] == "others"
+    if has_others:
+        raw = raw[:-1]
+
+    cofirst = set()
+    if "author+an" in e:
+        cofirst = {int(n) for n, v in re.findall(r"(\d+)=(\w+)", e["author+an"]) if v == "cofirst"}
+
+    names = []
+    for i, author in enumerate(raw, 1):
+        family, _, given = author.partition(",")
+        name = f"{tex(family.strip())}, {initials(tex(given))}"
+        if i in cofirst:
+            name += "*"
+        names.append(name)
+
+    total = len(names) + (int(e.get("usera", 0)) if has_others else 0)
+    shown, hidden = names, total - len(names)
+    if total > MAX_AUTHORS and "allauthors" not in keywords(e):
+        shown, hidden = names[:SHOW_AUTHORS], total - SHOW_AUTHORS
+
+    if hidden:
+        me_shown = any(n.startswith(ME + ",") for n in shown)
+        tail = f"[and {hidden} others" + ("" if me_shown else f" including {MEFULL}") + "]"
+        return ", ".join(shown) + ", " + tail
+    if len(shown) == 1:
+        return shown[0]
+    return ", ".join(shown[:-1]) + " and " + shown[-1]
+
+
+def format_venue(e):
+    if e["_type"] == "online":
+        return f"<em>{tex(e.get('organization', ''))}</em>."
+    if "pubstate" in e:
+        return f"<em>{tex(e['pubstate'])}</em>."
+    return f"<em>{tex(e.get('journaltitle', ''))}</em>."  # journal name only, no volume/issue
+
+
+def format_links(e):
+    out = []
+    if e.get("doi"):
+        link = f'<a href="https://doi.org/{e["doi"]}">doi.org/{e["doi"]}</a>'
+        out.append(("Preprint: " + link) if "pubstate" in e else link)
+    if e.get("url"):
+        label = "article" if e.get("addendum") else "link"
+        out.append(f'[<a href="{e["url"]}">{label}</a>]')
+    if e.get("addendum"):
+        out.append("[" + tex(e["addendum"]).replace(">Dataset<", ">dataset<") + "]")
+    return " ".join(out)
+
+
+def format_entry(e):
+    year = e.get("date", "")[:4]
+    who = format_authors(e) + (f" ({year})." if year else ".")
+    links = format_links(e)
+    return (f'        <p class="pub">{who} <strong>{tex(e["title"])}</strong>. '
+            f'{format_venue(e)}{(" " + links) if links else ""}</p>')
+
+
+def sort_key(e):
+    # presort first (ascending), then date descending (newest first)
+    newest_first = "".join(chr(0x10FFFF - ord(c)) for c in e.get("date", "0000-00"))
+    return (e.get("presort", ""), newest_first)
+
+
+# ---- main ------------------------------------------------------------------
+
+def main():
+    args = [pathlib.Path(a) for a in sys.argv[1:3]]
+    bib_path = args[0] if len(args) > 0 else DEFAULT_BIB
+    page_path = args[1] if len(args) > 1 else DEFAULT_PAGE
+
+    entries = parse_bib(strip_comments(bib_path.read_text()))
+
+    blocks = []
+    for kw, heading in SECTIONS:
+        section = sorted((e for e in entries if kw in keywords(e)), key=sort_key)
+        blocks.append(f"      <h2>{heading}</h2>\n" + "\n".join(format_entry(e) for e in section))
+        print(f"{heading}: {len(section)}")
+
+    page = page_path.read_text()
+    if START not in page or END not in page:
+        sys.exit(f"Couldn't find the PUBLICATIONS:START / END markers in {page_path}")
+    a = page.index(START)
+    b = page.index(END) + len(END)
+    page = (page[:a]
+            + START + " (generated from publications.bib by scripts/build_pubs.py; edit the .bib and rerun, or edit by hand) -->\n"
+            + "\n\n".join(blocks) + "\n"
+            + END + page[b:])
+    page_path.write_text(page)
+    print(f"Updated {page_path}")
+
+
+if __name__ == "__main__":
+    main()
