@@ -29,6 +29,10 @@ Author lists follow the CV rules in context/publications-style.tex:
 Entries are sorted by `presort` (if set), then newest `date` first.
 Entries with `pubstate` (e.g. "In revision") show that instead of a journal,
 and their DOI is labelled "Preprint:".
+
+PDFs: put a file named <bib key>.pdf in the pdfs/ folder (e.g. pdfs/zarakas2024grl.pdf
+for @article{zarakas2024grl, ...}) and rerun; that entry gets a [PDF] link.
+Entries without a matching file get no link.
 """
 import html
 import pathlib
@@ -38,6 +42,7 @@ import sys
 REPO = pathlib.Path(__file__).resolve().parent.parent
 DEFAULT_BIB = REPO / "context" / "publications.bib"
 DEFAULT_PAGE = REPO / "publications.html"
+PDF_DIR = "pdfs"  # folder (next to the page) holding <bib key>.pdf files
 
 SECTIONS = [
     ("peer", "Peer-reviewed articles"),
@@ -158,7 +163,7 @@ def format_venue(e):
     return f"<em>{tex(e.get('journaltitle', ''))}</em>."  # journal name only, no volume/issue
 
 
-def format_links(e):
+def format_links(e, pdfs=frozenset()):
     out = []
     if e.get("doi"):
         link = f'<a href="https://doi.org/{e["doi"]}">doi.org/{e["doi"]}</a>'
@@ -168,13 +173,15 @@ def format_links(e):
         out.append(f'[<a href="{e["url"]}">{label}</a>]')
     if e.get("addendum"):
         out.append("[" + tex(e["addendum"]).replace(">Dataset<", ">dataset<") + "]")
+    if e["_key"] in pdfs:
+        out.append(f'<span class="pdf">[<a href="{PDF_DIR}/{e["_key"]}.pdf">PDF</a>]</span>')
     return " ".join(out)
 
 
-def format_entry(e):
+def format_entry(e, pdfs=frozenset()):
     year = e.get("date", "")[:4]
     who = format_authors(e) + (f" ({year})." if year else ".")
-    links = format_links(e)
+    links = format_links(e, pdfs)
     return (f'        <p class="pub">{who} <strong>{tex(e["title"])}</strong>. '
             f'{format_venue(e)}{(" " + links) if links else ""}</p>')
 
@@ -194,11 +201,19 @@ def main():
 
     entries = parse_bib(strip_comments(bib_path.read_text()))
 
+    # PDFs: pdfs/<bib key>.pdf next to the page gets a [PDF] link on that entry
+    pdf_dir = page_path.parent / PDF_DIR
+    pdfs = {f.stem for f in pdf_dir.glob("*.pdf")} if pdf_dir.is_dir() else set()
+    shown_keys = {e["_key"] for e in entries if any(k in keywords(e) for k, _ in SECTIONS)}
+    for key in sorted(pdfs - shown_keys):
+        print(f"Warning: {PDF_DIR}/{key}.pdf doesn't match any listed .bib entry (check the file name)")
+
     blocks = []
     for kw, heading in SECTIONS:
         section = sorted((e for e in entries if kw in keywords(e)), key=sort_key)
-        blocks.append(f"      <h2>{heading}</h2>\n" + "\n".join(format_entry(e) for e in section))
+        blocks.append(f"      <h2>{heading}</h2>\n" + "\n".join(format_entry(e, pdfs) for e in section))
         print(f"{heading}: {len(section)}")
+    print(f"PDF links: {len(pdfs & shown_keys)}")
 
     page = page_path.read_text()
     if START not in page or END not in page:

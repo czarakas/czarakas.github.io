@@ -140,6 +140,7 @@ h2 {
 .note { color: var(--muted); font-size: 0.95rem; }
 .pub { margin: 0 0 0.9rem; }     /* one paragraph per publication */
 .pub strong { font-weight: 600; }  /* paper titles */
+.pub .pdf { font-weight: 600; }     /* [PDF] links */
 
 /* Footer */
 .site-footer {

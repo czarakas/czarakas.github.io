@@ -14,6 +14,7 @@ It's in plain HTML and CSS, assisted by Claude (including the generation of this
 | `style.css` | All styling. Page width, sidebar width and text size are near the top |
 | `images/profile.jpg` | Sidebar photo |
 | `fonts/` | Open Sans (text) and icon fonts. |
+| `pdfs/` | Paper PDFs, named `<bib key>.pdf` (see `pdfs/README.md`) |
 | `scripts/build_pubs.py` | Rebuilds the publication list from a `.bib` file |
 | `_not_used/` | Pages set aside for now (CV, Research) |
 | `_old_jekyll_site/` | The previous Jekyll (academicpages) site, kept for reference |
@@ -39,6 +40,7 @@ Then open <http://localhost:8000>. Save a file and refresh the browser to see ch
 ## Updating publications
 
 1. Edit `context/publications.bib`. The `keywords` field picks the section: `peer`, `submitted`, `other`. Entries marked `inprep` are left off.
+   To add a **[PDF]** link, save the PDF as `pdfs/<bib key>.pdf` (for example `pdfs/zarakas2024grl.pdf`).
 2. From the top of the repo, run:
 
    ```
