@@ -12,14 +12,15 @@ updates publications.html. Only the part of the page between the
 everything else on the page is left alone. Needs only Python 3, no packages.
 
 Which section an entry goes in comes from its `keywords` field (same as the CV):
+    submitted  -> Articles under review (listed first)
     peer       -> Peer-reviewed articles
-    submitted  -> Submitted
     other      -> Other writing
     inprep     -> left off the website
 Add `allauthors` to keywords to always list every author.
 
-Each entry is written as:
-    Authors (Year). <b>Title</b>. <i>Journal</i>. doi.org/... link
+Each entry is written as two lines:
+    <b>Title</b> (Year)
+    Authors. <i>Journal</i>. doi.org/... link [PDF]
 
 Author lists follow the CV rules in context/publications-style.tex:
   - more than 10 authors: the first 6, then "[and N others]", or
@@ -29,6 +30,10 @@ Author lists follow the CV rules in context/publications-style.tex:
 Entries are sorted by `presort` (if set), then newest `date` first.
 Entries with `pubstate` (e.g. "In revision") show that instead of a journal,
 and their DOI is labelled "Preprint:".
+
+Link text for `url`: set `urllabel = {blog post}` (or any text) on an entry to
+choose it; otherwise it's "article" when there's an `addendum` link, else "link".
+The CV ignores `urllabel`.
 
 PDFs: put a file named <bib key>.pdf in the pdfs/ folder (e.g. pdfs/zarakas2024grl.pdf
 for @article{zarakas2024grl, ...}) and rerun; that entry gets a [PDF] link.
@@ -45,8 +50,8 @@ DEFAULT_PAGE = REPO / "publications.html"
 PDF_DIR = "pdfs"  # folder (next to the page) holding <bib key>.pdf files
 
 SECTIONS = [
+    ("submitted", "Articles under review"),
     ("peer", "Peer-reviewed articles"),
-    ("submitted", "Submitted"),
     ("other", "Other writing"),
 ]
 
@@ -139,6 +144,8 @@ def format_authors(e):
         name = f"{tex(family.strip())}, {initials(tex(given))}"
         if i in cofirst:
             name += "*"
+        if family.strip() == ME:
+            name = f'<span class="me">{name}</span>'
         names.append(name)
 
     total = len(names) + (int(e.get("usera", 0)) if has_others else 0)
@@ -147,8 +154,8 @@ def format_authors(e):
         shown, hidden = names[:SHOW_AUTHORS], total - SHOW_AUTHORS
 
     if hidden:
-        me_shown = any(n.startswith(ME + ",") for n in shown)
-        tail = f"[and {hidden} others" + ("" if me_shown else f" including {MEFULL}") + "]"
+        me_shown = any('class="me"' in n for n in shown)
+        tail = f"[and {hidden} others" + ("" if me_shown else f' including <span class="me">{MEFULL}</span>') + "]"
         return ", ".join(shown) + ", " + tail
     if len(shown) == 1:
         return shown[0]
@@ -169,7 +176,8 @@ def format_links(e, pdfs=frozenset()):
         link = f'<a href="https://doi.org/{e["doi"]}">doi.org/{e["doi"]}</a>'
         out.append(("Preprint: " + link) if "pubstate" in e else link)
     if e.get("url"):
-        label = "article" if e.get("addendum") else "link"
+        # link text: `urllabel` from the .bib if set (e.g. "blog post"), else "article"/"link"
+        label = tex(e["urllabel"]) if e.get("urllabel") else ("article" if e.get("addendum") else "link")
         out.append(f'[<a href="{e["url"]}">{label}</a>]')
     if e.get("addendum"):
         out.append("[" + tex(e["addendum"]).replace(">Dataset<", ">dataset<") + "]")
@@ -180,10 +188,14 @@ def format_links(e, pdfs=frozenset()):
 
 def format_entry(e, pdfs=frozenset()):
     year = e.get("date", "")[:4]
-    who = format_authors(e) + (f" ({year})." if year else ".")
+    who = format_authors(e)
+    if not who.endswith("."):  # avoid "S.." after initials
+        who += "."
+    year_html = f' <span class="year">({year})</span>' if year else ""
     links = format_links(e, pdfs)
-    return (f'        <p class="pub">{who} <strong>{tex(e["title"])}</strong>. '
-            f'{format_venue(e)}{(" " + links) if links else ""}</p>')
+    # line 1: title (year); line 2: authors. Journal. links
+    return (f'        <p class="pub"><span class="title-line"><strong class="title">{tex(e["title"])}</strong>{year_html}</span>\n'
+            f'          <span class="meta">{who} {format_venue(e)}{(" " + links) if links else ""}</span></p>')
 
 
 def sort_key(e):

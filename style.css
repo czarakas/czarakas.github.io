@@ -138,13 +138,14 @@ h2 {
 
 /* Publications */
 .note { color: var(--muted); font-size: 0.95rem; }
-.pub {                            /* one paragraph per publication */
-  margin: 0 0 0.9rem;
-  padding-left: 1.5rem;            /* hanging indent: lines after the first are indented... */
-  text-indent: -1.5rem;            /* ...and the first line starts flush left */
-}
-.pub strong { font-weight: 600; }  /* paper titles */
-.pub .pdf { font-weight: 600; }     /* [PDF] links */
+/* Each publication: "Title (Year)" on line 1, details on line 2 */
+.pub { margin: 0 0 1.1rem; }
+.pub .title-line { display: block; }
+.pub .title { font-weight: 400; }                    /* not bold: set apart by size and color instead */
+.pub .year { white-space: nowrap; }                   /* year in normal weight, dark, right after the title */
+.pub .meta { display: block; color: var(--muted); font-size: 0.9em; }  /* authors, journal, links */
+.pub .me { color: var(--text); font-weight: 600; }    /* my name: dark and bold among gray names */
+.pub .pdf { font-weight: 600; }                       /* [PDF] links */
 
 /* Footer */
 .site-footer {
