@@ -130,6 +130,12 @@
   }
 }
 
+.bluesky-icon {
+  width: 1.25em; /* match Font Awesome fixed-width icons */
+  height: 1em;
+  vertical-align: -0.125em;
+}
+
 .author__urls-wrapper {
   position: relative;
   display: table-cell;
