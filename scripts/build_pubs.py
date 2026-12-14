@@ -29,7 +29,8 @@ Author lists follow the CV rules in context/publications-style.tex:
   - `author+an = {1=cofirst; 2=cofirst}` adds an asterisk
 Entries are sorted by `presort` (if set), then newest `date` first.
 Entries with `pubstate` (e.g. "In revision") show that instead of a journal,
-and their DOI is labelled "Preprint:".
+and their DOI is labelled "Preprint:". Articles under review (`submitted`) show no year;
+their `date` is only used for sorting.
 
 Link text for `url`: set `urllabel = {blog post}` (or any text) on an entry to
 choose it; otherwise it's "article" when there's an `addendum` link, else "link".
@@ -191,6 +192,8 @@ def format_entry(e, pdfs=frozenset()):
     who = format_authors(e)
     if not who.endswith("."):  # avoid "S.." after initials
         who += "."
+    if "submitted" in keywords(e):  # articles under review: no year shown
+        year = ""
     year_html = f' <span class="year">({year})</span>' if year else ""
     links = format_links(e, pdfs)
     # line 1: title (year); line 2: authors. Journal. links
