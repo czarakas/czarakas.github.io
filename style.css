@@ -131,6 +131,24 @@ h2 {
   border-bottom: 1px solid var(--rule);
 }
 
+/* Research themes: click a heading to show/hide its text (built-in <details>, no JavaScript) */
+.theme summary {
+  list-style: none;          /* hide the browser's default triangle; we draw our own below */
+  cursor: pointer;
+}
+.theme summary::-webkit-details-marker { display: none; }  /* Safari's default triangle */
+.theme summary h2 { display: flex; align-items: baseline; gap: 0.5rem; margin-top: 1.5rem; }
+.theme summary h2::before {
+  content: "\25B8";          /* ▸ when closed */
+  color: var(--muted);
+  font-size: 0.9em;
+  transition: transform 0.15s;
+}
+.theme[open] summary h2::before { transform: rotate(90deg); }  /* ▾ when open */
+@media (hover: hover) {        /* mouse only, so the color doesn't stick after a tap on phones */
+  .theme summary:hover h2 { color: var(--accent); }
+}
+
 /* Small screens: sidebar stacks above content */
 @media (max-width: 760px) {
   .wrap { padding: 0 1.25rem; }
