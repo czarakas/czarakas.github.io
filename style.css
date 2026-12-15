@@ -26,8 +26,10 @@
 @view-transition { navigation: auto; }
 .sidebar { view-transition-name: sidebar; }
 .site-header { view-transition-name: site-header; }
-::view-transition-old(sidebar), ::view-transition-new(sidebar),
-::view-transition-old(site-header), ::view-transition-new(site-header) { animation: none; }
+/* Swap these instantly: show only the new page's version, so the old menu (with a different
+   item in bold) doesn't show through underneath during the transition. */
+::view-transition-old(sidebar), ::view-transition-old(site-header) { display: none; }
+::view-transition-new(sidebar), ::view-transition-new(site-header) { animation: none; }
 
 * { box-sizing: border-box; }
 
