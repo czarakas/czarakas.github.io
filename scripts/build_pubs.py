@@ -12,7 +12,7 @@ updates publications.html. Only the part of the page between the
 everything else on the page is left alone. Needs only Python 3, no packages.
 
 Which section an entry goes in comes from its `keywords` field (same as the CV):
-    submitted  -> Articles under review (listed first)
+    submitted  -> Articles in the works (listed first)
     peer       -> Peer-reviewed articles
     other      -> Other writing
     inprep     -> left off the website
@@ -29,7 +29,7 @@ Author lists follow the CV rules in context/publications-style.tex:
   - `author+an = {1=cofirst; 2=cofirst}` adds an asterisk
 Entries are sorted by `presort` (if set), then newest `date` first.
 Entries with `pubstate` (e.g. "In revision") show that instead of a journal,
-and their DOI is labelled "Preprint:". Articles under review (`submitted`) show no year;
+and their DOI is labelled "Preprint:". Articles in the works (`submitted`) show no year;
 their `date` is only used for sorting.
 
 Link text for `url`: set `urllabel = {blog post}` (or any text) on an entry to
@@ -51,7 +51,7 @@ DEFAULT_PAGE = REPO / "publications.html"
 PDF_DIR = "pdfs"  # folder (next to the page) holding <bib key>.pdf files
 
 SECTIONS = [
-    ("submitted", "Articles under review"),
+    ("submitted", "Articles in the works"),
     ("peer", "Peer-reviewed articles"),
     ("other", "Other writing"),
 ]
@@ -192,7 +192,7 @@ def format_entry(e, pdfs=frozenset()):
     who = format_authors(e)
     if not who.endswith("."):  # avoid "S.." after initials
         who += "."
-    if "submitted" in keywords(e):  # articles under review: no year shown
+    if "submitted" in keywords(e):  # articles in the works: no year shown
         year = ""
     year_html = f' <span class="year">({year})</span>' if year else ""
     links = format_links(e, pdfs)
