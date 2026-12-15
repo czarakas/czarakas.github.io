@@ -12,14 +12,15 @@ updates publications.html. Only the part of the page between the
 everything else on the page is left alone. Needs only Python 3, no packages.
 
 Which section an entry goes in comes from its `keywords` field (same as the CV):
+    submitted  -> Articles in the works (listed first)
     peer       -> Peer-reviewed articles
-    submitted  -> Submitted
     other      -> Other writing
     inprep     -> left off the website
 Add `allauthors` to keywords to always list every author.
 
-Each entry is written as:
-    Authors (Year). <b>Title</b>. <i>Journal</i>. doi.org/... link
+Each entry is written as two lines:
+    <b>Title</b> (Year)
+    Authors. <i>Journal</i>. doi.org/... link [PDF]
 
 Author lists follow the CV rules in context/publications-style.tex:
   - more than 10 authors: the first 6, then "[and N others]", or
@@ -28,7 +29,16 @@ Author lists follow the CV rules in context/publications-style.tex:
   - `author+an = {1=cofirst; 2=cofirst}` adds an asterisk
 Entries are sorted by `presort` (if set), then newest `date` first.
 Entries with `pubstate` (e.g. "In revision") show that instead of a journal,
-and their DOI is labelled "Preprint:".
+and their DOI is labelled "Preprint:". Articles in the works (`submitted`) show no year;
+their `date` is only used for sorting.
+
+Link text for `url`: set `urllabel = {blog post}` (or any text) on an entry to
+choose it; otherwise it's "article" when there's an `addendum` link, else "link".
+The CV ignores `urllabel`.
+
+PDFs: put a file named <bib key>.pdf in the pdfs/ folder (e.g. pdfs/zarakas2024grl.pdf
+for @article{zarakas2024grl, ...}) and rerun; that entry gets a [PDF] link.
+Entries without a matching file get no link.
 """
 import html
 import pathlib
@@ -38,10 +48,11 @@ import sys
 REPO = pathlib.Path(__file__).resolve().parent.parent
 DEFAULT_BIB = REPO / "context" / "publications.bib"
 DEFAULT_PAGE = REPO / "publications.html"
+PDF_DIR = "pdfs"  # folder (next to the page) holding <bib key>.pdf files
 
 SECTIONS = [
+    ("submitted", "Articles in the works"),
     ("peer", "Peer-reviewed articles"),
-    ("submitted", "Submitted"),
     ("other", "Other writing"),
 ]
 
@@ -134,6 +145,8 @@ def format_authors(e):
         name = f"{tex(family.strip())}, {initials(tex(given))}"
         if i in cofirst:
             name += "*"
+        if family.strip() == ME:
+            name = f'<span class="me">{name}</span>'
         names.append(name)
 
     total = len(names) + (int(e.get("usera", 0)) if has_others else 0)
@@ -142,8 +155,8 @@ def format_authors(e):
         shown, hidden = names[:SHOW_AUTHORS], total - SHOW_AUTHORS
 
     if hidden:
-        me_shown = any(n.startswith(ME + ",") for n in shown)
-        tail = f"[and {hidden} others" + ("" if me_shown else f" including {MEFULL}") + "]"
+        me_shown = any('class="me"' in n for n in shown)
+        tail = f"[and {hidden} others" + ("" if me_shown else f' including <span class="me">{MEFULL}</span>') + "]"
         return ", ".join(shown) + ", " + tail
     if len(shown) == 1:
         return shown[0]
@@ -158,25 +171,34 @@ def format_venue(e):
     return f"<em>{tex(e.get('journaltitle', ''))}</em>."  # journal name only, no volume/issue
 
 
-def format_links(e):
+def format_links(e, pdfs=frozenset()):
     out = []
     if e.get("doi"):
         link = f'<a href="https://doi.org/{e["doi"]}">doi.org/{e["doi"]}</a>'
         out.append(("Preprint: " + link) if "pubstate" in e else link)
     if e.get("url"):
-        label = "article" if e.get("addendum") else "link"
+        # link text: `urllabel` from the .bib if set (e.g. "blog post"), else "article"/"link"
+        label = tex(e["urllabel"]) if e.get("urllabel") else ("article" if e.get("addendum") else "link")
         out.append(f'[<a href="{e["url"]}">{label}</a>]')
     if e.get("addendum"):
         out.append("[" + tex(e["addendum"]).replace(">Dataset<", ">dataset<") + "]")
+    if e["_key"] in pdfs:
+        out.append(f'<span class="pdf">[<a href="{PDF_DIR}/{e["_key"]}.pdf">PDF</a>]</span>')
     return " ".join(out)
 
 
-def format_entry(e):
+def format_entry(e, pdfs=frozenset()):
     year = e.get("date", "")[:4]
-    who = format_authors(e) + (f" ({year})." if year else ".")
-    links = format_links(e)
-    return (f'        <p class="pub">{who} <strong>{tex(e["title"])}</strong>. '
-            f'{format_venue(e)}{(" " + links) if links else ""}</p>')
+    who = format_authors(e)
+    if not who.endswith("."):  # avoid "S.." after initials
+        who += "."
+    if "submitted" in keywords(e):  # articles in the works: no year shown
+        year = ""
+    year_html = f' <span class="year">({year})</span>' if year else ""
+    links = format_links(e, pdfs)
+    # line 1: title (year); line 2: authors. Journal. links
+    return (f'        <p class="pub"><span class="title-line"><strong class="title">{tex(e["title"])}</strong>{year_html}</span>\n'
+            f'          <span class="meta">{who} {format_venue(e)}{(" " + links) if links else ""}</span></p>')
 
 
 def sort_key(e):
@@ -194,11 +216,19 @@ def main():
 
     entries = parse_bib(strip_comments(bib_path.read_text()))
 
+    # PDFs: pdfs/<bib key>.pdf next to the page gets a [PDF] link on that entry
+    pdf_dir = page_path.parent / PDF_DIR
+    pdfs = {f.stem for f in pdf_dir.glob("*.pdf")} if pdf_dir.is_dir() else set()
+    shown_keys = {e["_key"] for e in entries if any(k in keywords(e) for k, _ in SECTIONS)}
+    for key in sorted(pdfs - shown_keys):
+        print(f"Warning: {PDF_DIR}/{key}.pdf doesn't match any listed .bib entry (check the file name)")
+
     blocks = []
     for kw, heading in SECTIONS:
         section = sorted((e for e in entries if kw in keywords(e)), key=sort_key)
-        blocks.append(f"      <h2>{heading}</h2>\n" + "\n".join(format_entry(e) for e in section))
+        blocks.append(f"      <h2>{heading}</h2>\n" + "\n".join(format_entry(e, pdfs) for e in section))
         print(f"{heading}: {len(section)}")
+    print(f"PDF links: {len(pdfs & shown_keys)}")
 
     page = page_path.read_text()
     if START not in page or END not in page:

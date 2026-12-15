@@ -21,6 +21,16 @@
 @font-face { font-family: "Open Sans"; font-style: normal; font-weight: 700; font-display: swap;
   src: url("fonts/open-sans-latin-700-normal.woff2") format("woff2"); }
 
+/* Smooth page-to-page navigation: browsers that support it (Chrome, Edge, Safari 18.2+)
+   crossfade between pages and keep the sidebar and menu bar in place. Others ignore this. */
+@view-transition { navigation: auto; }
+.sidebar { view-transition-name: sidebar; }
+.site-header { view-transition-name: site-header; }
+/* Swap these instantly: show only the new page's version, so the old menu (with a different
+   item in bold) doesn't show through underneath during the transition. */
+::view-transition-old(sidebar), ::view-transition-old(site-header) { display: none; }
+::view-transition-new(sidebar), ::view-transition-new(site-header) { animation: none; }
+
 * { box-sizing: border-box; }
 
 html { font-size: 16px; }
@@ -76,6 +86,7 @@ a:hover { text-decoration: underline; }
 
 .sidebar img {
   width: 100%;
+  height: auto;         /* keep it square; the width/height in the HTML just reserve space */
   max-width: 13rem;
   border-radius: 50%;
   display: block;
@@ -88,6 +99,7 @@ a:hover { text-decoration: underline; }
 }
 .sidebar .bio {
   color: var(--muted);
+  font-size: 0.9375rem;  /* same as main text (.content) */
   margin: 0.1rem 0 1rem;
   line-height: 1.4;
 }
@@ -119,6 +131,24 @@ h2 {
   border-bottom: 1px solid var(--rule);
 }
 
+/* Research themes: click a heading to show/hide its text (built-in <details>, no JavaScript) */
+.theme summary {
+  list-style: none;          /* hide the browser's default triangle; we draw our own below */
+  cursor: pointer;
+}
+.theme summary::-webkit-details-marker { display: none; }  /* Safari's default triangle */
+.theme summary h2 { display: flex; align-items: baseline; gap: 0.5rem; margin-top: 1.5rem; }
+.theme summary h2::before {
+  content: "\25B8";          /* ▸ when closed */
+  color: var(--muted);
+  font-size: 0.9em;
+  transition: transform 0.15s;
+}
+.theme[open] summary h2::before { transform: rotate(90deg); }  /* ▾ when open */
+@media (hover: hover) {        /* mouse only, so the color doesn't stick after a tap on phones */
+  .theme summary:hover h2 { color: var(--accent); }
+}
+
 /* Small screens: sidebar stacks above content */
 @media (max-width: 760px) {
   .wrap { padding: 0 1.25rem; }
@@ -128,8 +158,14 @@ h2 {
 
 /* Publications */
 .note { color: var(--muted); font-size: 0.95rem; }
-.pub { margin: 0 0 0.9rem; }     /* one paragraph per publication */
-.pub strong { font-weight: 600; }  /* paper titles */
+/* Each publication: "Title (Year)" on line 1, details on line 2 */
+.pub { margin: 0 0 1.1rem; }
+.pub .title-line { display: block; }
+.pub .title { font-weight: 400; }                    /* not bold: set apart by size and color instead */
+.pub .year { white-space: nowrap; }                   /* year in normal weight, dark, right after the title */
+.pub .meta { display: block; color: var(--muted); font-size: 0.9em; }  /* authors, journal, links */
+.pub .me { color: var(--text); font-weight: 600; }    /* my name: dark and bold among gray names */
+.pub .pdf { font-weight: 600; }                       /* [PDF] links */
 
 /* Footer */
 .site-footer {

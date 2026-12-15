@@ -1,2 +1,5 @@
 _site/
 
+
+# Source files (CV, bibliography) used to build pages; not part of the site
+context/
