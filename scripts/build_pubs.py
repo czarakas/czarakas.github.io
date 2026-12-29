@@ -29,7 +29,7 @@ Author lists follow the CV rules in context/publications-style.tex:
   - `author+an = {1=cofirst; 2=cofirst}` adds an asterisk
 Entries are sorted by `presort` (if set), then newest `date` first.
 Entries with `pubstate` (e.g. "In revision") show that instead of a journal,
-and their DOI is labelled "Preprint:". Articles in the works (`submitted`) show no year;
+and their DOI is labelled "Preprint:" (unless `pubstate` is just "Preprint"). Articles in the works (`submitted`) show no year;
 their `date` is only used for sorting.
 
 Link text for `url`: set `urllabel = {blog post}` (or any text) on an entry to
@@ -175,7 +175,9 @@ def format_links(e, pdfs=frozenset()):
     out = []
     if e.get("doi"):
         link = f'<a href="https://doi.org/{e["doi"]}">doi.org/{e["doi"]}</a>'
-        out.append(("Preprint: " + link) if "pubstate" in e else link)
+        # skip the label if pubstate is itself "Preprint", to avoid "Preprint. Preprint: ..."
+        needs_label = "pubstate" in e and tex(e["pubstate"]).strip().lower() != "preprint"
+        out.append(("Preprint: " + link) if needs_label else link)
     if e.get("url"):
         # link text: `urllabel` from the .bib if set (e.g. "blog post"), else "article"/"link"
         label = tex(e["urllabel"]) if e.get("urllabel") else ("article" if e.get("addendum") else "link")

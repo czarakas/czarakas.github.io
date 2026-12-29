@@ -17,7 +17,6 @@ It's in plain HTML and CSS, assisted by Claude (including the generation of this
 | `fonts/` | Open Sans (text) and icon fonts. |
 | `pdfs/` | Paper PDFs, named `<bib key>.pdf` (see `pdfs/README.md`) |
 | `scripts/build_pubs.py` | Rebuilds the publication list from a `.bib` file |
-| `_not_used/` | Pages set aside for now (CV, old Research drafts) |
 
 Folders starting with `_` aren't published on the website, but they're still visible in this repo on GitHub.
 
